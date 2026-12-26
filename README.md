@@ -6,8 +6,8 @@ Lichess の盤下で「質問」を押すと、選択中の局面と読み筋を
 
 ## 導入と更新
 
-1. Linux の Chrome には [Tampermonkey](https://www.tampermonkey.net/) を、Android の Firefox には [Firefox 用 Tampermonkey](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/) を導入します。Chrome 138 以降では拡張機能の詳細で「ユーザー スクリプトを許可する」を有効にします。[Tampermonkey の手順](https://www.tampermonkey.net/faq.php?q=Q209)
-2. 両環境とも [dist/lichess-chatgpt.user.js](dist/lichess-chatgpt.user.js) の全文を使います。Tampermonkey で新規スクリプトを作り、ひな型を先頭の `// ==UserScript==` から始まるファイル全体で置き換えて保存します。
+1. Windows・Linux の Chrome には [Tampermonkey](https://www.tampermonkey.net/) を、Android の Firefox には [Firefox 用 Tampermonkey](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/) を導入します。Chrome 138 以降では拡張機能の詳細で「ユーザー スクリプトを許可する」を有効にします。[Tampermonkey の手順](https://www.tampermonkey.net/faq.php?q=Q209)
+2. どの環境でも [dist/lichess-chatgpt.user.js](dist/lichess-chatgpt.user.js) の全文を使います。Tampermonkey で新規スクリプトを作り、ひな型を先頭の `// ==UserScript==` から始まるファイル全体で置き換えて保存します。
 3. [解析盤](https://lichess.org/analysis) を再読み込みして、盤下の「ChatGPT に相談」を確認します。幅が狭いときは「その他」をタップして追加の操作を開きます。
 4. 更新時は同じスクリプトを開いて新しい配布ファイルの全文で上書きし、保存後にページを再読み込みします。公開先や自動更新 URL は設定していません。独自のキー設定は更新時に再適用してください。
 
@@ -33,6 +33,7 @@ Lichess の盤下で「質問」を押すと、選択中の局面と読み筋を
 
 ## うまくいかないとき
 
+- 解析盤に「ChatGPT に相談」が出ない場合は、Tampermonkey 本体と「Lichess 局面を ChatGPT に相談」の両方が有効か確認します。Chrome では上記のユーザースクリプトの許可も確認し、開いていた解析盤を再読み込みしてください。
 - 評価がなくても「質問」を使えます。「比較」には解析盤でエンジンを有効にし、候補手を 2 本以上表示してください。スクリプトは解析設定を変更しません。
 - 公式 AI 戦はページ読み込み時に初期データが必要です。棋譜表示を有効にし、ページを再読み込みして最新の手に戻ります。対局が終了したら Lichess 標準の解析盤から開き直してください。
 - 取得できない場合は、自習用または終了済みの FEN・PGN を [解析盤](https://lichess.org/analysis) の盤下にある対応欄に貼り付けて読み込み、調べたい手を選びます。練習中のパズルでヒントが取得できない場合は解答を表示せず、そのまま練習を続けてください。
@@ -76,9 +77,18 @@ CHROME_PATH=$(command -v google-chrome) npm run test:browser
 | 区分 | 環境と結果 |
 | --- | --- |
 | 自動・単体 | Node.js 24.22.3 で 15 件合格。FEN、白黒の手番、0 cp、正負のメイト、評価元の分離、不正な読み筋、分岐、途中開始と特殊手の PGN 再生、対局制限を確認。 |
-| 自動・ブラウザ | WSL の NixOS、Linux 版 Chrome 159.0.8154.58 のヘッドレス実行で 7 件合格。模擬画面と Tampermonkey API の代替関数を使用。日本語・改行・FEN の貼り付け、幅 320px のタップと横幅、拒否時の全選択、画面遷移、パズル、AI 戦、禁止ケースを確認。 |
-| PC 実機 | 未検証。Linux 版 Chrome から公開解析盤と通常パズルへのアクセスは確認画面で HTTP 403 となり、実サイトでの数値照合と Tampermonkey 経由の操作は未実施。Tampermonkey の版は未確認。 |
+| 自動・ブラウザ | Windows 版 Chrome 159.0.8154.112 と WSL の NixOS 上の Linux 版 Chrome 159.0.8154.58 で各 7 件合格。模擬画面と Tampermonkey API の代替関数を使用。日本語・改行・FEN の貼り付け、幅 320px のタップと横幅、拒否時の全選択、画面遷移、パズル、AI 戦、禁止ケースを確認。 |
+| PC 実機・Windows | 2026 年 12 月 27 日 JST、Chrome 159.0.8154.112、Tampermonkey 5.5.1、配布版 1.0.0。Lichess でコピーし、PC 内のテキスト欄に Ctrl+V で貼り付けて日本語・改行・FEN を照合。詳細は下記。 |
+| PC 実機・Linux | 未検証。解析盤と通常パズルへのアクセスは確認画面で HTTP 403 となり、Tampermonkey 経由の操作と版は未確認。 |
 | Android 実機 | 未検証。接続端末がなく、Firefox、Tampermonkey の版と ChatGPT アプリへの貼り付けは未確認。 |
+
+#### Windows での確認内容
+
+- **解析盤** の全 5 操作を確認。初期局面を再読み込みしてもパネルは 1 つで、質問文は同一でした。1.e4 後の黒番ではクラウド評価が画面で +0.2、出力で +0.22 となり、深度 60 と候補 3 本の手順が一致しました。解析オフでは保存済みのサーバー評価と FEN を取得し、候補は 0 本でした。
+- **ローカル解析** では盤面反転、0.00、白のメイト +1、黒のメイト -1 を照合。候補が 1 本のときは「比較」が必要本数を案内し、クリップボードを保持しました。
+- **棋譜** は 1.e4 e5 の分岐で 1...c5 を選び、直前の手の前後と選択経路 `1. e4 c5 *` を確認。終了済み対局は途中を選んでも最終手と勝敗を保持しました。公開 Study は章移動で本譜が切り替わり、第 2 章の 40 半手を別の解析盤で再生後、再出力した PGN が一致しました。
+- **通常パズル** の解答前は「ヒント」だけが表示され、出力は固定文と FEN のみでした。再挑戦、解答後、次問への切り替えは模擬テストのみです。
+- **公式 AI 戦** は標準チェスの初期局面で「質問」「ヒント」と、別タブの解析盤に FEN だけを渡す動作を確認。未着手で中止するとパネルが消えました。着手後の挙動は模擬テストのみです。
 
 ### 実機での確認手順
 
