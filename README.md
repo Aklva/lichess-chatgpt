@@ -7,12 +7,10 @@ Lichess の盤下で「質問」を押すと、選択中の局面と読み筋を
 ## 導入と更新
 
 1. Windows・Linux の Chrome には [Tampermonkey](https://www.tampermonkey.net/) を、Android の Firefox には [Firefox 用 Tampermonkey](https://addons.mozilla.org/en-US/firefox/addon/tampermonkey/) を導入します。Chrome 138 以降では拡張機能の詳細で「ユーザー スクリプトを許可する」を有効にします。[Tampermonkey の手順](https://www.tampermonkey.net/faq.php?q=Q209)
-2. **Windows** では Chrome を既定のブラウザにし、Tampermonkey の拡張機能の詳細で「ファイルの URL へのアクセスを許可する」を有効にします。展開したフォルダの `install.cmd` をダブルクリックし、Tampermonkey の画面で「インストール」を押します。Linux の Chrome では同じ許可を有効にし、[配布ファイル](dist/lichess-chatgpt.user.js)をブラウザにドラッグします。
+2. Tampermonkey を有効にしたブラウザで [ユーザースクリプトをインストール](https://aklva.github.io/lichess-chatgpt/dist/lichess-chatgpt.user.js) を開き、Tampermonkey の画面で「インストール」を押します。
 3. [解析盤](https://lichess.org/analysis) を再読み込みして、盤下の「ChatGPT に相談」を確認します。幅が狭いときは「その他」をタップして追加の操作を開きます。
 
-**公開 URL から導入する場合** は、末尾が `.user.js` の配布ファイルの直接リンクを Tampermonkey が有効なブラウザで開き、「インストール」を押します。GitHub で公開する場合はファイルの表示ページで「Raw」を選び、その URL を共有します。Android の Firefox でもこのリンクを使います。現在は公開先が未設定です。
-
-インストール画面が開かない場合は、Tampermonkey のダッシュボードの「ユーティリティ」から [配布ファイル](dist/lichess-chatgpt.user.js) をインポートします。更新時は新しい配布ファイルで同じ手順を繰り返し、独自のキー設定を再適用してページを再読み込みします。
+手動で更新する場合は同じリンクを開き、更新後に独自のキー設定を再適用してページを再読み込みします。インストール画面が開かない場合は、Tampermonkey のダッシュボードの「ユーティリティ」から [配布ファイル](dist/lichess-chatgpt.user.js) をインポートします。
 
 対象は Web 版の標準チェスと、標準ルールの途中局面開始です。公式 Android アプリでは動作しません。別の Stockfish、常駐サーバー、OpenAI API キーは不要です。
 
@@ -55,6 +53,8 @@ var shortcuts = { KeyQ: "ask", KeyH: "hint" };
 値には `ask`、`hint`、`compare`、`previous`、`pgn`、`open` を指定できます。入力欄、IME 変換中、キーリピート、他の処理が既にキャンセルしたキーには反応しません。OS や他の拡張機能で未使用のキーを選んでください。
 
 ## 開発とテスト
+
+Windows で手元のビルドを試す場合は、Chrome を既定のブラウザにし、Tampermonkey の拡張機能の詳細で「ファイルの URL へのアクセスを許可する」を有効にして `install.cmd` を開きます。
 
 Node.js 24 と npm を使います。配布用の JavaScript は TypeScript の strict チェック後に esbuild で生成します。[chess.js](https://github.com/jhlywa/chess.js) のライセンスは配布ファイル末尾に同梱しています。
 
