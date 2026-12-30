@@ -1,3 +1,4 @@
+import type { Step } from './chess.ts'
 import type { Action, Detail, Snapshot } from './prompts.ts'
 
 export type Mode = 'analysis' | 'study' | 'game' | 'practice' | 'solution' | 'ai'
@@ -8,6 +9,7 @@ export type Context = {
   key: string
   hasPrevious: boolean
   fen: () => string
+  steps?: () => Step[] | undefined
   snapshot: (action: Detail) => Snapshot
 }
 

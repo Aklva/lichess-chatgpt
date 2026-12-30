@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lichess 局面を ChatGPT に相談
 // @namespace    lichess-chatgpt
-// @version      1.0.0
+// @version      1.1.0
 // @description  解析盤・パズル・公式 AI 戦の局面から日本語の質問文をコピーします。
 // @match        https://lichess.org/*
 // @noframes
@@ -3738,14 +3738,16 @@
     const solved = feedback.matches(".after") && !!feedback.querySelector(".complete") && !!main.querySelector(".ceval-wrap:not(.none)");
     if (!solved && !feedback.matches(".play, .good, .fail")) return;
     const path = main.querySelector(".puzzle__moves move.active[p]")?.getAttribute("p") ?? "";
+    const selectedSteps = () => puzzleSteps(main, path);
     return {
       mode: solved ? "solution" : "practice",
       mount,
       key: JSON.stringify([id, path]),
       hasPrevious: path.length > 0,
-      fen: () => puzzleSteps(main, path).at(-1).fen,
+      steps: selectedSteps,
+      fen: () => selectedSteps().at(-1).fen,
       snapshot: (action) => {
-        const steps = puzzleSteps(main, path);
+        const steps = selectedSteps();
         const last = steps.at(-1);
         const snap = { current: { fen: last.fen, evaluation: displayedEvaluation(main, last.fen) } };
         if (action === "ask") snap.current.recent = recent(steps);
@@ -3795,18 +3797,18 @@
     else finish();
     return () => round;
   }
-  function currentFen(app, start2) {
+  function currentSteps(app, start2) {
     const controls = app.querySelectorAll("maxn button[data-ply]");
     const moves = Array.from(app.querySelectorAll("dv2x aux8")).filter((el) => el.textContent !== "…");
     const first = ply(start2);
     if (controls.length !== 4 || !controls[2].hasAttribute("disabled") || !controls[3].hasAttribute("disabled") || app.querySelector(".question, .ddloader, .result-wrap")) return;
     if (!moves.length) {
       if (controls[1].hasAttribute("disabled") && (app.querySelector("dv2x:empty") || app.querySelector("r7lv .message")))
-        return start2;
+        return [{ fen: start2 }];
       return;
     }
     if (!moves.at(-1).classList.contains("bfCf") || controls[1].getAttribute("data-ply") !== String(first + moves.length - 1)) return;
-    return replay(start2, moves.map((el) => ({ san: el.textContent.trim() }))).at(-1).fen;
+    return replay(start2, moves.map((el) => ({ san: el.textContent.trim() })));
   }
   function roundContext(main, id, round) {
     if (!round || round.id !== id || main !== round.main) return;
@@ -3815,12 +3817,14 @@
     if (!app || !mount || !app.querySelector(".rcontrols") || app.querySelector(".result-wrap")) return;
     const moves = app.querySelector("dv2x")?.textContent;
     const controls = Array.from(app.querySelectorAll("maxn button[data-ply]"), (el) => el.getAttribute("data-ply"));
-    const fen = () => currentFen(app, round.start) ?? "";
+    const steps = () => currentSteps(app, round.start);
+    const fen = () => steps()?.at(-1)?.fen ?? "";
     return {
       mode: "ai",
       mount,
       hasPrevious: false,
       key: JSON.stringify([id, moves, controls, !!app.querySelector(".question")]),
+      steps,
       fen,
       snapshot: () => ({ current: { fen: fen() } })
     };
@@ -4006,6 +4010,13 @@ textarea { width: 100%; margin: 8px 0; padding: 6px; resize: vertical; font: 14p
 
   // src/main.ts
   var shortcuts = {};
+  function analysisUrl(steps) {
+    const base = "https://lichess.org/analysis/";
+    if (steps.length === 1) return base + steps[0].fen.replaceAll(" ", "_");
+    const record = pgn2(steps).replaceAll("+", "").replaceAll(" ", "_");
+    const path = encodeURIComponent(record).replaceAll("%2F", "/");
+    if (path.length <= 5e3) return base + "pgn/" + path + "#last";
+  }
   function start() {
     const initial = route(location.pathname);
     if (!initial) return;
@@ -4048,7 +4059,15 @@ textarea { width: 100%; margin: 8px 0; padding: 6px; resize: vertical; font: 14p
       let fen;
       let snap;
       try {
-        if (action === "hint" || action === "open") fen = ctx.fen();
+        if (action === "open") {
+          const steps = ctx.steps?.();
+          if (!steps?.length) throw new Error();
+          const url = analysisUrl(steps);
+          if (url) window.open(url, "_blank", "noopener,noreferrer");
+          else view.notify("棋譜が長すぎるため、解析盤の URL に収まりません。");
+          return;
+        }
+        if (action === "hint") fen = ctx.fen();
         else {
           snap = ctx.snapshot(action);
           fen = snap.current.fen;
@@ -4056,11 +4075,6 @@ textarea { width: 100%; margin: 8px 0; padding: 6px; resize: vertical; font: 14p
         if (!validFen(fen)) throw new Error();
       } catch {
         view.notify(ctx.mode === "ai" ? "現在の FEN を確認できません。着手を確定し、棋譜を表示して最新の手に戻ってください。" : "FEN または手順を確認できません。局面の読み込み後に再操作してください。");
-        return;
-      }
-      if (action === "open") {
-        const url = "https://lichess.org/analysis/" + fen.replaceAll(" ", "_");
-        window.open(url, "_blank", "noopener,noreferrer");
         return;
       }
       let content;

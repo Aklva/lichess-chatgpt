@@ -48,12 +48,14 @@ export function puzzleContext(main: Element): Context | undefined {
     !!main.querySelector('.ceval-wrap:not(.none)')
   if (!solved && !feedback.matches('.play, .good, .fail')) return
   const path = main.querySelector('.puzzle__moves move.active[p]')?.getAttribute('p') ?? ''
+  const selectedSteps = () => puzzleSteps(main, path)
   return {
     mode: solved ? 'solution' : 'practice', mount, key: JSON.stringify([id, path]),
     hasPrevious: path.length > 0,
-    fen: () => puzzleSteps(main, path).at(-1)!.fen,
+    steps: selectedSteps,
+    fen: () => selectedSteps().at(-1)!.fen,
     snapshot: action => {
-      const steps = puzzleSteps(main, path)
+      const steps = selectedSteps()
       const last = steps.at(-1)!
       const snap: Snapshot = { current: { fen: last.fen, evaluation: displayedEvaluation(main, last.fen) } }
       if (action === 'ask') snap.current.recent = recent(steps)

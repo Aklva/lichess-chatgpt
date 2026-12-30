@@ -184,6 +184,20 @@ test('optional shortcuts respect editing, IME, repeats, conflicts and execution-
   assert.equal((await copies(page)).length, 1)
 })
 
+async function checkAnalysis(page, initial, moves) {
+  const [url, target, features] = await page.evaluate(() => window.opened)
+  assert.deepEqual([target, features], ['_blank', 'noopener,noreferrer'])
+  const prefix = origin + '/analysis/pgn/'
+  assert.ok(url.startsWith(prefix) && url.endsWith('#last'))
+  const pgn = decodeURIComponent(url.slice(prefix.length, -5)).replace(/[_+]/g, ' ')
+  assert.doesNotMatch(pgn, /abcd1234|Abc12|test/)
+  const board = new Chess()
+  board.loadPgn(pgn)
+  assert.deepEqual(board.history(), moves)
+  while (board.undo()) {}
+  assert.equal(board.fen(), initial)
+}
+
 const puzzleBody = `<main class="puzzle puzzle-play"><div class="board"></div>
 <div class="puzzle__side__metas"><div class="infos puzzle"><a href="/training/Abc12">#Abc12</a></div></div>
 <div class="puzzle__tools">
@@ -212,6 +226,15 @@ test('initial puzzle without a session, retry, solution, next puzzle and streak'
   await button(page, 'その他').tap()
   await button(page, '比較').tap()
   assert.match((await copies(page)).at(-1), /パズル画面.*\n.*1\.\.\. c5\n.*1\.\.\. e5/)
+  await button(page, '解析盤で開く').tap()
+  await checkAnalysis(page, start, ['e4'])
+  await page.evaluate(() => {
+    document.querySelector('move.active').classList.remove('active')
+    document.querySelector('.puzzle__moves').insertAdjacentHTML('beforeend', '<move class="active" p="aacc">e5</move>')
+  })
+  await button(page, 'その他').tap()
+  await button(page, '解析盤で開く').tap()
+  await checkAnalysis(page, start, ['e4', 'e5'])
   await page.evaluate(() => {
     document.querySelector('.puzzle__feedback').className = 'puzzle__feedback play'
     document.querySelector('.puzzle__side__metas a').href = '/training/Zxc99'
@@ -233,26 +256,31 @@ const round = {
   steps: [{ ply: 0, fen: start }],
 }
 
-function roundBody(data) {
-  return `<main class="round"><div class="round__app variant-standard">
+function roundBody(data, moves = ['e4']) {
+  const first = data.steps?.[0]?.ply ?? 0
+  const line = moves.map((san, i) => `<aux8 class="${i === moves.length - 1 ? 'bfCf' : ''}">${san}</aux8>`).join('')
+  return `<main class="round"><div class="round__app variant-${data.game?.variant.key ?? 'standard'}">
     <div class="rcontrols"></div>
-    <r7lv><maxn><button data-ply="0"></button><button data-ply="0"></button>
+    <r7lv><maxn><button data-ply="${first}"></button><button data-ply="${first + moves.length - 1}"></button>
     <button data-ply="-" disabled></button><button data-ply="-" disabled></button></maxn>
-    <dv2x><ukxz>1</ukxz><aux8 class="bfCf">e4</aux8></dv2x></r7lv></div>
+    <dv2x><ukxz>1</ukxz>${first % 2 ? '<aux8>…</aux8>' : ''}${line}</dv2x></r7lv></div>
     <div class="round__underboard"></div></main>
     <script id="seed" type="application/json">${JSON.stringify({ data })}</script>
     <script>document.querySelector('#seed').remove()</script>`
 }
 
-test('AI bootstrap is captured before removal and only FEN goes to a new tab', async t => {
+test('AI analysis carries only the confirmed line and rejects past positions', async t => {
   const page = await fixture(t, '/game/abcd1234test', roundBody(round))
   await button(page, '質問').click()
   assert.ok((await copies(page))[0].includes(black))
   await button(page, '解析盤で開く').click()
-  assert.deepEqual(await page.evaluate(() => window.opened), [
-    origin + '/analysis/' + black.replaceAll(' ', '_'), '_blank', 'noopener,noreferrer',
-  ])
-  await page.evaluate(() => { document.querySelector('maxn button:last-child').disabled = false })
+  await checkAnalysis(page, start, ['e4'])
+  await page.evaluate(() => {
+    window.opened = null
+    document.querySelector('maxn button:last-child').disabled = false
+  })
+  await button(page, '解析盤で開く').click()
+  assert.equal(await page.evaluate(() => window.opened), null)
   await button(page, 'ヒント').click()
   assert.equal((await copies(page)).length, 1)
   await page.evaluate(() => {
@@ -262,6 +290,17 @@ test('AI bootstrap is captured before removal and only FEN goes to a new tab', a
   })
   assert.equal(await page.evaluate(() => window.opened), null)
   assert.equal(await panel(page).count(), 0)
+})
+
+test('AI analysis preserves a black-to-move starting position and check', async t => {
+  const data = {
+    ...round, game: { ...round.game, source: 'position', variant: { key: 'fromPosition' } },
+    steps: [{ ply: 1, fen: black }],
+  }
+  const body = roundBody(data, ['d5', 'Bb5+'])
+  const page = await fixture(t, '/game/abcd1234test', body)
+  await button(page, '解析盤で開く').click()
+  await checkAnalysis(page, black, ['d5', 'Bb5+'])
 })
 
 test('mock human, BOT, correspondence, spectator and unknown pages have no controls or hotkeys', async t => {

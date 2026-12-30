@@ -1,7 +1,7 @@
 import { analysisContext, type Analysis } from './adapters/analysis.ts'
 import { puzzleContext } from './adapters/puzzle.ts'
 import { roundContext, watchRound } from './adapters/round.ts'
-import { validFen } from './chess.ts'
+import { pgn, validFen, type Step } from './chess.ts'
 import { copy } from './clipboard.ts'
 import { actions, route, type Context } from './context.ts'
 import { buildHint, buildPrompt, type Action } from './prompts.ts'
@@ -11,6 +11,16 @@ declare const unsafeWindow: Window & { site?: { analysis?: Analysis } }
 
 // Optional Ctrl+Alt+Shift shortcuts. Example: { KeyQ: 'ask', KeyH: 'hint' }
 const shortcuts: Record<string, Action> = {}
+
+function analysisUrl(steps: Step[]) {
+  const base = 'https://lichess.org/analysis/'
+  if (steps.length === 1) return base + steps[0].fen.replaceAll(' ', '_')
+
+  // Lichess reads both "+" and "_" as spaces and takes only the first 5000 characters.
+  const record = pgn(steps).replaceAll('+', '').replaceAll(' ', '_')
+  const path = encodeURIComponent(record).replaceAll('%2F', '/')
+  if (path.length <= 5000) return base + 'pgn/' + path + '#last'
+}
 
 function start() {
   const initial = route(location.pathname)
@@ -58,7 +68,15 @@ function start() {
     let fen: string
     let snap
     try {
-      if (action === 'hint' || action === 'open') fen = ctx.fen()
+      if (action === 'open') {
+        const steps = ctx.steps?.()
+        if (!steps?.length) throw new Error()
+        const url = analysisUrl(steps)
+        if (url) window.open(url, '_blank', 'noopener,noreferrer')
+        else view.notify('棋譜が長すぎるため、解析盤の URL に収まりません。')
+        return
+      }
+      if (action === 'hint') fen = ctx.fen()
       else {
         snap = ctx.snapshot(action)
         fen = snap.current.fen
@@ -68,11 +86,6 @@ function start() {
       view.notify(ctx.mode === 'ai'
         ? '現在の FEN を確認できません。着手を確定し、棋譜を表示して最新の手に戻ってください。'
         : 'FEN または手順を確認できません。局面の読み込み後に再操作してください。')
-      return
-    }
-    if (action === 'open') {
-      const url = 'https://lichess.org/analysis/' + fen.replaceAll(' ', '_')
-      window.open(url, '_blank', 'noopener,noreferrer')
       return
     }
     let content

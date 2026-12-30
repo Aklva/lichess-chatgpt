@@ -64,7 +64,7 @@ export function watchRound(id: string) {
   return () => round
 }
 
-function currentFen(app: Element, start: string) {
+function currentSteps(app: Element, start: string) {
   // A pending move or browsing an earlier ply is not a confirmed live position.
   const controls = app.querySelectorAll('maxn button[data-ply]')
   const moves = Array.from(app.querySelectorAll('dv2x aux8')).filter(el => el.textContent !== '…')
@@ -73,12 +73,12 @@ function currentFen(app: Element, start: string) {
       app.querySelector('.question, .ddloader, .result-wrap')) return
   if (!moves.length) {
     if (controls[1].hasAttribute('disabled') && (app.querySelector('dv2x:empty') || app.querySelector('r7lv .message')))
-      return start
+      return [{ fen: start }]
     return
   }
   if (!moves.at(-1)!.classList.contains('bfCf') ||
       controls[1].getAttribute('data-ply') !== String(first + moves.length - 1)) return
-  return replay(start, moves.map(el => ({ san: el.textContent!.trim() }))).at(-1)!.fen
+  return replay(start, moves.map(el => ({ san: el.textContent!.trim() })))
 }
 
 export function roundContext(main: Element, id: string, round?: Round): Context | undefined {
@@ -88,10 +88,11 @@ export function roundContext(main: Element, id: string, round?: Round): Context 
   if (!app || !mount || !app.querySelector('.rcontrols') || app.querySelector('.result-wrap')) return
   const moves = app.querySelector('dv2x')?.textContent
   const controls = Array.from(app.querySelectorAll('maxn button[data-ply]'), el => el.getAttribute('data-ply'))
-  const fen = () => currentFen(app, round.start) ?? ''
+  const steps = () => currentSteps(app, round.start)
+  const fen = () => steps()?.at(-1)?.fen ?? ''
   return {
     mode: 'ai', mount, hasPrevious: false,
     key: JSON.stringify([id, moves, controls, !!app.querySelector('.question')]),
-    fen, snapshot: () => ({ current: { fen: fen() } }),
+    steps, fen, snapshot: () => ({ current: { fen: fen() } }),
   }
 }
